@@ -554,7 +554,7 @@ func detectTerminalWidth() int {
 	return width
 }
 
-func plenum-devTable(headers []string) *Table {
+func PlenumDevTable(headers []string) *Table {
 	// Create a copy of the headers slice to avoid modifying the original
 	headersCopy := make([]string, len(headers))
 	copy(headersCopy, headers)

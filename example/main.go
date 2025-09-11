@@ -228,7 +228,7 @@ func runTestCase(tc TestCase, rng *rand.Rand) {
 func test11SimpleColorCodedDescriptions(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
 	headers := []string{"ID", "Task", "Status", "Priority", "Due Date"}
 
-	tbl := table.plenum-devTable(headers)
+	tbl := table.PlenumDevTable(headers)
 	tbl.SetDimBorder(tc.dimBorder)
 
 	// Add rows
@@ -250,7 +250,7 @@ func test11SimpleColorCodedDescriptions(group *table.TableGroup, tc TestCase, rn
 func test12ComplexColorCombinations(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
 	headers := []string{"System", "Status", "Health", "Response Time", "Alerts"}
 
-	tbl := table.plenum-devTable(headers)
+	tbl := table.PlenumDevTable(headers)
 	tbl.SetDimBorder(tc.dimBorder)
 
 	// Add rows
@@ -272,7 +272,7 @@ func test12ComplexColorCombinations(group *table.TableGroup, tc TestCase, rng *r
 func test13AllTextStylingCombinations(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
 	headers := []string{"Style", "Example", "Notes", "Impact", "Usage"}
 
-	tbl := table.plenum-devTable(headers)
+	tbl := table.PlenumDevTable(headers)
 	tbl.SetDimBorder(tc.dimBorder)
 
 	// Add rows with different styling
@@ -296,7 +296,7 @@ func test13AllTextStylingCombinations(group *table.TableGroup, tc TestCase, rng 
 func test14BackgroundColorsInDescriptions(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
 	headers := []string{"Alert Type", "Severity", "Count", "Source", "Action"}
 
-	tbl := table.plenum-devTable(headers)
+	tbl := table.PlenumDevTable(headers)
 	tbl.SetDimBorder(tc.dimBorder)
 
 	// Add rows
@@ -318,7 +318,7 @@ func test14BackgroundColorsInDescriptions(group *table.TableGroup, tc TestCase, 
 func test15ColorCodingWithTitle(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
 	headers := []string{"Service", "Status", "Version", "Last Check", "Health"}
 
-	tbl := table.plenum-devTable(headers)
+	tbl := table.PlenumDevTable(headers)
 	tbl.SetDimBorder(tc.dimBorder)
 
 	// Add rows
@@ -340,7 +340,7 @@ func test15ColorCodingWithTitle(group *table.TableGroup, tc TestCase, rng *rand.
 func test16MixedColorCellsAndDescriptions(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
 	headers := []string{"Component", "Status", "Load", "Memory", "Alerts"}
 
-	tbl := table.plenum-devTable(headers)
+	tbl := table.PlenumDevTable(headers)
 	tbl.SetDimBorder(tc.dimBorder)
 
 	// Add rows with colored content
@@ -378,7 +378,7 @@ func test16MixedColorCellsAndDescriptions(group *table.TableGroup, tc TestCase, 
 func test17LongColoredDescriptions(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
 	headers := []string{"Log ID", "Timestamp", "Level", "Source", "Type"}
 
-	tbl := table.plenum-devTable(headers)
+	tbl := table.PlenumDevTable(headers)
 	tbl.SetDimBorder(tc.dimBorder)
 
 	// Add rows
@@ -400,7 +400,7 @@ func test17LongColoredDescriptions(group *table.TableGroup, tc TestCase, rng *ra
 func test18RainbowStyledDescriptions(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
 	headers := []string{"Type", "Status", "Progress", "Performance", "Rating"}
 
-	tbl := table.plenum-devTable(headers)
+	tbl := table.PlenumDevTable(headers)
 	tbl.SetDimBorder(tc.dimBorder)
 
 	// Add rows
@@ -436,7 +436,7 @@ func test18RainbowStyledDescriptions(group *table.TableGroup, tc TestCase, rng *
 func test19NestedColorStyling(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
 	headers := []string{"Module", "Coverage", "Quality", "Tests", "Status"}
 
-	tbl := table.plenum-devTable(headers)
+	tbl := table.PlenumDevTable(headers)
 	tbl.SetDimBorder(tc.dimBorder)
 
 	// Add rows
@@ -458,7 +458,7 @@ func test19NestedColorStyling(group *table.TableGroup, tc TestCase, rng *rand.Ra
 func test20ColorAccessibility(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
 	headers := []string{"Element", "Contrast", "Accessibility", "WCAG", "Notes"}
 
-	tbl := table.plenum-devTable(headers)
+	tbl := table.PlenumDevTable(headers)
 	tbl.SetDimBorder(tc.dimBorder)
 
 	// Add rows showing accessibility-focused colors
@@ -479,7 +479,7 @@ func test20ColorAccessibility(group *table.TableGroup, tc TestCase, rng *rand.Ra
 
 func simple() {
 	// Create a table
-	tbl := table.plenum-devTable([]string{"Name", "Age", "City"})
+	tbl := table.PlenumDevTable([]string{"Name", "Age", "City"})
 	tbl.EnableRowCount(true) // Turn on row counting
 
 	// Add rows
@@ -513,7 +513,7 @@ func simpleGroup() {
 	}
 
 	// Table A
-	tA := table.plenum-devTable(headers)
+	tA := table.PlenumDevTable(headers)
 	tA.SetDimBorder(true)           // dim the box-drawing lines
 	tA.SetHeaderHighlighting(false) // we've hard-coloured headers already
 
@@ -533,7 +533,7 @@ func simpleGroup() {
 	)
 
 	// Table B
-	tB := table.plenum-devTable(headers)
+	tB := table.PlenumDevTable(headers)
 	tB.SetDimBorder(true)
 
 	tB.AddRow([]string{
