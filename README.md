@@ -1,229 +1,191 @@
 # plenum-dev Table
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Go Reference](https://pkg.go.dev/badge/github.com/plenum-dev/table.svg)](https://pkg.go.dev/github.com/plenum-dev/table)
 
-A flexible Go library for creating beautiful ASCII tables with box-drawing characters and advanced formatting options.
+A Go library for drawing text tables with box-drawing characters, where any row can
+carry comments ("descriptions") underneath it. It works in a terminal and for plain
+reports written to a file, a pipe or a CI log.
 
 ## Features
 
-- 📚 Smart text wrapping and word splitting
-- 🔄 Column alignment control (left, right, center)
-- 📝 Description support with optional titles
-- ✨ Header highlighting
-- 🎨 Dim border styling for subtle tables
-- 📊 Table grouping for consistent column widths
-- 📐 Dynamic width adjustment and terminal detection
-- 🔍 Support for borderless mode
-- 💡 Fill width option for full terminal utilization
+- Any number of descriptions per row, each with an optional title
+- Wrapping that understands words, comma-separated lists, paths and ANSI colors
+- Correct alignment for accented, CJK and emoji text
+- Plain output without color codes when stdout is not a terminal
+- Column alignment, maximum widths, row numbers, and dim or hidden borders
+- Groups of tables that share column widths
 
 ## Installation
+
+Requires Go 1.23 or later.
 
 ```bash
 go get github.com/plenum-dev/table
 ```
 
-## Quick Start
+## Quick start
 
 ```go
 package main
 
 import (
-    "fmt"
-    "github.com/plenum-dev/table"
+	"fmt"
+
+	"github.com/plenum-dev/table"
 )
 
 func main() {
-    // Create a table
-    tbl := table.plenum-devTable([]string{"Name", "Age", "City"})
-    
-    // Add rows
-    tbl.AddRow([]string{"Alice", "30", "New York"})
-    tbl.AddRow([]string{"Bob", "25", "San Francisco"})
-    
-    // Add description to a row
-    tbl.AddDescription(0, "Special customer discount applied")
-    
-    // Render and print
-    fmt.Println(tbl.Render())
+	tbl := table.NewTable([]string{"Name", "Age", "City"})
+	tbl.AddRow([]string{"Alice", "30", "New York"})
+	tbl.AddRow([]string{"Bob", "25", "San Francisco"})
+	tbl.AddDescription(0, "Special customer discount applied")
+	fmt.Print(tbl.Render())
 }
 ```
 
-This produces:
 ```
-┌───────┬─────┬───────────────┐
-│ Name  │ Age │ City          │
-├───────┼─────┼───────────────┤
-│ Alice │ 30  │ New York      │
-│       ├─────┴───────────────┤
-│       │   • Special         │
-│       │     customer        │
-│       │     discount        │
-│       │     applied         │
-├───────┼─────┬───────────────┤
-│ Bob   │ 25  │ San Francisco │
-└───────┴─────┴───────────────┘
+┌───────┬─────┬─────────────────────────────┐
+│ Name  │ Age │ City                        │
+├───────┼─────┼─────────────────────────────┤
+│ Alice │ 30  │ New York                    │
+│       ├─────┴─────────────────────────────┤
+│       │ Special customer discount applied │
+├───────┼─────┬─────────────────────────────┤
+│ Bob   │ 25  │ San Francisco               │
+└───────┴─────┴─────────────────────────────┘
 ```
 
-## Advanced Usage
-
-### Header Styling
+## Reports and other non-interactive output
 
 ```go
-// Highlight specific headers
-tbl.SetHighlightedHeaders([]int{0, 2}) // Highlights columns 0 and 2
+tbl := table.NewTable([]string{"File", "Line", "Severity"})
+tbl.SetConsoleWidth(60)
+tbl.SetAlignment(1, "right")
+tbl.EnableRowCount(true)
 
-// Always highlight all headers (bold style)
-tbl.SetHeaderHighlighting(true)
-
-// Add/remove highlighting dynamically
-tbl.AddHighlightedHeader(1)
-tbl.ClearHighlightedHeaders()
+tbl.AddRow([]string{"server/handler.go", "42", "High"})
+tbl.AddDescriptionWithTitle(0, "Issue", "The response body is never closed, so connections leak under load.")
+tbl.AddDescriptionWithTitle(0, "Suggestion", "Add defer resp.Body.Close() after the error check.")
+tbl.AddRow([]string{"server/config.go", "7", "Low"})
+fmt.Print(tbl.Render())
 ```
 
-### Border and Style Control
+```
+┌───┬───────────────────┬──────┬───────────────┐
+│ # │ File              │ Line │ Severity      │
+├───┼───────────────────┼──────┼───────────────┤
+│ 1 │ server/handler.go │   42 │ High          │
+│   ├───────────────────┴──────┴───────────────┤
+│   │ [ Issue ]                                │
+│   │ The response body is never closed, so    │
+│   │ connections leak under load.             │
+│   ├──────────────────────────────────────────┤
+│   │ [ Suggestion ]                           │
+│   │ Add defer resp.Body.Close() after the    │
+│   │ error check.                             │
+├───┼───────────────────┬──────┬───────────────┤
+│ 2 │ server/config.go  │    7 │ Low           │
+└───┴───────────────────┴──────┴───────────────┘
+```
+
+`NewTable` checks whether stdout is a terminal, and that decides the defaults:
+
+| | Terminal | Pipe, file or CI log |
+|---|---|---|
+| ANSI colors and bold | Kept | Removed |
+| Total width | Terminal width, at least 80 | Unlimited unless you call `SetConsoleWidth` |
+
+Call `SetConsoleWidth` for reports so that long content wraps at a predictable width.
+
+## Usage
+
+### Rows and descriptions
 
 ```go
-// Enable dim borders (light gray)
-tbl.SetDimBorder(true)
-
-// Remove borders completely
-tbl.SetBorderless(true)
-
-// Automatic terminal width detection (default)
-tbl.SetConsoleWidth(80) // Manual override
+tbl.AddRow([]string{"001", "Wireless Mouse", "Active"})
+tbl.AddDescription(0, "Currently on backorder") // 0 is the row index
+tbl.AddDescriptionWithTitle(0, "Advisory", "High demand, consider restocking")
 ```
 
-### Column Formatting
+- Add a row before its descriptions. A description for a row that does not exist is ignored.
+- Short rows are padded with empty cells. Extra cells get a column with an empty header.
+- Newlines in cells and descriptions are kept. Descriptions drop blank lines and
+  leading indentation.
+
+### Table options
+
+| Method | Effect | Default |
+|---|---|---|
+| `SetConsoleWidth(n)` | Maximum total width | Detected, see above |
+| `SetFillWidth(bool)` | Expand to the full width (not for tables in a group) | `false` |
+| `SetMaxWidth(col, n)` | Maximum width of one column; values above 50 have no effect | 50 |
+| `SetAlignment(col, a)` | `"left"`, `"right"` or `"center"` | `"left"` |
+| `EnableRowCount(bool)` | Add a `#` column with row numbers | `false` |
+| `SetDimBorder(bool)` | Dim the borders (terminal only) | `true` |
+| `SetBorderless(bool)` | Draw spaces instead of borders | `false` |
+| `SetHeaderHighlighting(bool)` | Make all headers bold (terminal only) | `true` |
+| `SetHighlightedHeaders([]int)` | Choose the bold headers, once `SetHeaderHighlighting(false)` is set | none |
+
+Column indices start at 0 and do not count the `#` column.
+
+### Colors
+
+Put ANSI codes directly in headers, cells, titles or descriptions. They do not affect
+alignment, and colors carry over correctly when text wraps.
 
 ```go
-// Set column alignment
-tbl.SetAlignment(0, "left")   // Column 0: left-aligned
-tbl.SetAlignment(1, "right")  // Column 1: right-aligned
-tbl.SetAlignment(2, "center") // Column 2: center-aligned
-
-// Set maximum column widths
-tbl.SetMaxWidth(1, 20)        // Column 1 max width: 20 chars
-
-// Enable width filling
-tbl.SetFillWidth(true)        // Expand to fill terminal width
+tbl.AddRow([]string{"API", "\x1b[31mDown\x1b[0m"})
 ```
 
-### Table Groups
+### Table groups
 
-When multiple tables need consistent column widths:
+Tables in a group share column widths. Call `SyncColumnWidths` after adding all rows
+and descriptions.
 
 ```go
 group := table.NewGroup()
-
-// Create tables
-table1 := table.plenum-devTable(headers)
-table2 := table.plenum-devTable(headers)
-
-// Add to group
 group.Add(table1)
 group.Add(table2)
-
-// Sync column widths across all tables
 group.SyncColumnWidths()
 
-// Render tables with consistent widths
 fmt.Println(table1.Render())
 fmt.Println(table2.Render())
 ```
 
-### Rich Descriptions
+## Development
 
-```go
-// Add description with title
-tbl.AddDescriptionWithTitle(rowIndex, "Advisory", "High demand item, consider restocking")
+| Command | What it does |
+|---|---|
+| `make` | Build, vet and run the tests |
+| `make test` | Run every test and list each one |
+| `make test-short` | Run the tests with summary output only |
+| `make check` | Check formatting, vet and test without changing files |
+| `make cover` | Write a coverage report to `coverage.html` |
+| `make bench` | Measure rendering speed |
+| `make example` | Run the demo in `example/main.go` |
+| `make help` | List all targets |
 
-// Add simple description
-tbl.AddDescription(rowIndex, "This item is currently on backorder")
+To run a single test, or see the demo as it looks when piped:
 
-// Multi-line descriptions are automatically wrapped
-tbl.AddDescription(rowIndex, "This is a long description that will wrap across multiple lines based on the available space in the table")
+```bash
+go test -v -run TestSingleColumnDescription .
+go run ./example | cat
 ```
 
-## Examples
+### Tests
 
-### Complete Feature Showcase
+- `table_test.go`: one regression test per layout behavior, a test that renders 3,000
+  random tables and checks that every line is equally wide, and the benchmark.
+- `example_test.go`: the examples in this README. `go test` compares their output exactly.
+- `main_test.go`: stops the run if the tests use more than 4 GB of memory, so an endless
+  loop cannot take down the machine.
 
-```go
-// Create table with all features
-tbl := table.plenum-devTable([]string{"ID", "Product", "Stock", "Status"})
+### Code layout
 
-// Configure styling
-tbl.SetDimBorder(true)
-tbl.SetHighlightedHeaders([]int{1, 3})
-tbl.SetAlignment(2, "right")
-tbl.SetMaxWidth(1, 15)
-
-// Add data
-tbl.AddRow([]string{"001", "Wireless Mouse", "125", "Active"})
-tbl.AddRow([]string{"002", "USB-C Hub Pro", "25", "Low Stock"})
-tbl.AddRow([]string{"003", "Mechanical Keyboard", "50", "Active"})
-
-// Add descriptions
-tbl.AddDescriptionWithTitle(1, "Alert", "Reorder soon to avoid stockout")
-tbl.AddDescription(2, "Popular item, high demand expected")
-
-fmt.Println(tbl.Render())
-```
-
-### Borderless Table
-
-```go
-tbl := table.plenum-devTable([]string{"Name", "Value"})
-tbl.SetBorderless(true)
-tbl.AddRow([]string{"Setting 1", "Enabled"})
-tbl.AddRow([]string{"Setting 2", "Disabled"})
-fmt.Println(tbl.Render())
-```
-
-## Documentation
-
-For detailed API documentation, visit [pkg.go.dev](https://pkg.go.dev/github.com/plenum-dev/table).
-
-## Requirements
-
-- Go 1.16 or higher
-- Dependencies: `golang.org/x/term`
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+- `table.go`: the public API, column widths and drawing.
+- `wrap.go`: measuring and wrapping text.
 
 ## License
 
-MIT License
-
-Copyright (c) 2025 plenum-dev
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-## Acknowledgments
-
-Built by the plenum-dev team.
+MIT, see [LICENSE](LICENSE).
