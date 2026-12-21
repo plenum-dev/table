@@ -11,6 +11,7 @@ reports written to a file, a pipe or a CI log.
 
 - Any number of descriptions per row, each with an optional title
 - Wrapping that understands words, comma-separated lists, paths and ANSI colors
+- Fills the terminal width, and pages like `less` when taller than the screen
 - Correct alignment for accented, CJK and emoji text
 - Plain output without color codes when stdout is not a terminal
 - Column alignment, maximum widths, row numbers, and dim or hidden borders
@@ -94,11 +95,27 @@ fmt.Print(tbl.Render())
 | | Terminal | Pipe, file or CI log |
 |---|---|---|
 | ANSI colors and bold | Kept | Removed |
-| Total width | Terminal width, at least 80 | Unlimited unless you call `SetConsoleWidth` |
+| Total width | Fills the terminal | As wide as the content, unlimited unless you call `SetConsoleWidth` |
+| Paging with `Print` | If taller than the screen | Never |
 
 Call `SetConsoleWidth` for reports so that long content wraps at a predictable width.
 
 ## Usage
+
+### Printing and paging
+
+```go
+err := tbl.Print()                                  // One table
+err = table.Page(table1.Render() + table2.Render()) // Several tables, paged as one
+fmt.Print(tbl.Render())                             // Never pages
+```
+
+If the output is taller than the terminal, `Print` and `Page` show it in `less`: Enter
+moves down a line, Space a page, and q quits. Set `$PAGER` to use another pager, or
+`PAGER=cat` to turn paging off. Without `less`, a simple built-in pager is used.
+
+Nothing waits for a key when stdin or stdout is not a terminal, so scripts and CI jobs
+never hang.
 
 ### Rows and descriptions
 
@@ -118,8 +135,8 @@ tbl.AddDescriptionWithTitle(0, "Advisory", "High demand, consider restocking")
 | Method | Effect | Default |
 |---|---|---|
 | `SetConsoleWidth(n)` | Maximum total width | Detected, see above |
-| `SetFillWidth(bool)` | Expand to the full width (not for tables in a group) | `false` |
-| `SetMaxWidth(col, n)` | Maximum width of one column; values above 50 have no effect | 50 |
+| `SetFillWidth(bool)` | Expand to the full width; in a group, all tables must have it on and the same number of columns | On in a terminal |
+| `SetMaxWidth(col, n)` | Maximum width of one column; cannot exceed 50 unless the table fills the width | 50, or no limit when filling the width |
 | `SetAlignment(col, a)` | `"left"`, `"right"` or `"center"` | `"left"` |
 | `EnableRowCount(bool)` | Add a `#` column with row numbers | `false` |
 | `SetDimBorder(bool)` | Dim the borders (terminal only) | `true` |
@@ -177,6 +194,7 @@ go run ./example | cat
 
 - `table_test.go`: one regression test per layout behavior, a test that renders 3,000
   random tables and checks that every line is equally wide, and the benchmark.
+- `pager_test.go`: the built-in pager.
 - `example_test.go`: the examples in this README. `go test` compares their output exactly.
 - `main_test.go`: stops the run if the tests use more than 4 GB of memory, so an endless
   loop cannot take down the machine.
@@ -184,6 +202,7 @@ go run ./example | cat
 ### Code layout
 
 - `table.go`: the public API, column widths and drawing.
+- `pager.go`: `Print`, `Page` and the pagers.
 - `wrap.go`: measuring and wrapping text.
 
 ## License

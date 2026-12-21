@@ -17,6 +17,8 @@ func newTestTable(ansi bool, headers ...string) *Table {
 	t.supportANSI = ansi
 	t.dimBorder = ansi
 	t.highlightHeaders = ansi
+	t.fillWidth = false
+	t.consoleWidth = 80
 	return t
 }
 
@@ -102,6 +104,46 @@ func TestFillWidthWithoutTerminal(t *testing.T) {
 	tbl.AddRow([]string{"1", "2"})
 	if width := checkAligned(t, tbl.Render()); width != 70 {
 		t.Errorf("width = %d, want 70", width)
+	}
+}
+
+func TestFillWidth(t *testing.T) {
+	tbl := newTestTable(true, "ID", "Message")
+	tbl.SetFillWidth(true)
+	tbl.EnableRowCount(true)
+	tbl.SetConsoleWidth(150)
+	tbl.AddRow([]string{"1", strings.Repeat("word ", 20) + "end"})
+	out := tbl.Render()
+	if width := checkAligned(t, out); width != 150 {
+		t.Errorf("width = %d, want 150", width)
+	}
+	// 103 characters fit on one line, despite the usual column limit of 50
+	if lines := strings.Count(out, "\n"); lines != 5 {
+		t.Errorf("got %d lines, want 5:\n%s", lines, stripANSI(out))
+	}
+	if !strings.HasPrefix(stripANSI(out), "┌───┬────┬─") {
+		t.Errorf("short columns were stretched:\n%s", stripANSI(out))
+	}
+}
+
+func TestGroupFillsWidthAlike(t *testing.T) {
+	a, b := newTestTable(true, "A", "B"), newTestTable(true, "A", "B")
+	g := NewGroup()
+	for _, tbl := range []*Table{a, b} {
+		tbl.SetFillWidth(true)
+		tbl.SetConsoleWidth(90)
+		g.Add(tbl)
+	}
+	a.SetMaxWidth(0, 8)
+	a.AddRow([]string{"1", "2"})
+	b.AddRow([]string{"longer", "some value"})
+	g.SyncColumnWidths()
+	outA, outB := a.Render(), b.Render()
+	if width := checkAligned(t, outA+outB); width != 90 {
+		t.Errorf("width = %d, want 90", width)
+	}
+	if strings.SplitN(outA, "\n", 2)[0] != strings.SplitN(outB, "\n", 2)[0] {
+		t.Errorf("columns differ:\n%s%s", stripANSI(outA), stripANSI(outB))
 	}
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math/rand"
+	"os"
 	"strings"
 	"time"
 
@@ -51,6 +52,9 @@ const (
 	BRIGHT_CYAN    = "\x1b[96m"
 	BRIGHT_WHITE   = "\x1b[97m"
 )
+
+// out collects everything so that it can be paged as one document
+var out strings.Builder
 
 // Test case generator
 type TestCase struct {
@@ -187,14 +191,14 @@ func testCases() {
 	for _, tc := range testCases {
 		if strings.HasPrefix(tc.title, "Test Case 1") { // Only run test cases 11-20
 			runTestCase(tc, rng)
-			fmt.Println("\n" + strings.Repeat("=", 80) + "\n")
+			fmt.Fprintln(&out, "\n"+strings.Repeat("=", 80)+"\n")
 		}
 	}
 }
 
 func runTestCase(tc TestCase, rng *rand.Rand) {
-	fmt.Printf("=== %s ===\n", tc.title)
-	fmt.Printf("Description: %s\n\n", tc.description)
+	fmt.Fprintf(&out, "=== %s ===\n", tc.title)
+	fmt.Fprintf(&out, "Description: %s\n\n", tc.description)
 
 	var group *table.TableGroup
 	if tc.useGroup {
@@ -243,8 +247,8 @@ func test11SimpleColorCodedDescriptions(group *table.TableGroup, tc TestCase, rn
 	tbl.AddDescription(2, RED+"Urgent attention required"+RESET)
 	tbl.AddDescription(3, YELLOW+"Behind schedule - needs review"+RESET)
 
-	fmt.Println("Simple color coded descriptions:")
-	fmt.Println(tbl.Render())
+	fmt.Fprintln(&out, "Simple color coded descriptions:")
+	fmt.Fprintln(&out, tbl.Render())
 }
 
 func test12ComplexColorCombinations(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
@@ -265,8 +269,8 @@ func test12ComplexColorCombinations(group *table.TableGroup, tc TestCase, rng *r
 	tbl.AddDescription(2, RED+"CRITICAL: "+RESET+BG_RED+"Service failure detected"+RESET+RED+" | Immediate action required"+RESET)
 	tbl.AddDescription(3, GREEN+"Load balancer "+ITALIC+"optimal"+RESET+" | Traffic distribution: "+CYAN+"25% balanced"+RESET)
 
-	fmt.Println("Complex color combinations in descriptions:")
-	fmt.Println(tbl.Render())
+	fmt.Fprintln(&out, "Complex color combinations in descriptions:")
+	fmt.Fprintln(&out, tbl.Render())
 }
 
 func test13AllTextStylingCombinations(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
@@ -289,8 +293,8 @@ func test13AllTextStylingCombinations(group *table.TableGroup, tc TestCase, rng 
 	tbl.AddDescription(3, DIM+"Dim style sample: "+RESET+"Good for metadata and secondary info")
 	tbl.AddDescription(4, BOLD+ITALIC+UNDERLINE+"Combined styles: "+RESET+"Powerful, use sparingly")
 
-	fmt.Println("All text styling combinations:")
-	fmt.Println(tbl.Render())
+	fmt.Fprintln(&out, "All text styling combinations:")
+	fmt.Fprintln(&out, tbl.Render())
 }
 
 func test14BackgroundColorsInDescriptions(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
@@ -311,8 +315,8 @@ func test14BackgroundColorsInDescriptions(group *table.TableGroup, tc TestCase, 
 	tbl.AddDescription(2, BG_BLUE+CYAN+" Information only - no action required "+RESET)
 	tbl.AddDescription(3, BG_RED+BRIGHT_WHITE+BOLD+" CRITICAL ALERT - ESCALATE IMMEDIATELY "+RESET)
 
-	fmt.Println("Background colors in descriptions:")
-	fmt.Println(tbl.Render())
+	fmt.Fprintln(&out, "Background colors in descriptions:")
+	fmt.Fprintln(&out, tbl.Render())
 }
 
 func test15ColorCodingWithTitle(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
@@ -333,8 +337,8 @@ func test15ColorCodingWithTitle(group *table.TableGroup, tc TestCase, rng *rand.
 	tbl.AddDescriptionWithTitle(2, RED+"OUTAGE ALERT"+RESET, "Email service down due to "+RED+BOLD+"database connection failure"+RESET+". Team investigating")
 	tbl.AddDescriptionWithTitle(3, CYAN+"Info"+RESET, "Notification service updated successfully. All "+GREEN+"green"+RESET)
 
-	fmt.Println("Colored titles with descriptions:")
-	fmt.Println(tbl.Render())
+	fmt.Fprintln(&out, "Colored titles with descriptions:")
+	fmt.Fprintln(&out, tbl.Render())
 }
 
 func test16MixedColorCellsAndDescriptions(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
@@ -371,8 +375,8 @@ func test16MixedColorCellsAndDescriptions(group *table.TableGroup, tc TestCase, 
 	tbl.AddDescription(1, YELLOW+"⚠ Service degradation "+RESET+"| Cause: "+YELLOW+"High traffic"+RESET+" | "+CYAN+"Monitoring"+RESET)
 	tbl.AddDescription(2, BG_RED+BRIGHT_WHITE+" CRITICAL SERVICE DOWN "+RESET+" | Action: Failover to backup | ETA: 30min"+RESET)
 
-	fmt.Println("Coordinated cell and description colors:")
-	fmt.Println(tbl.Render())
+	fmt.Fprintln(&out, "Coordinated cell and description colors:")
+	fmt.Fprintln(&out, tbl.Render())
 }
 
 func test17LongColoredDescriptions(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
@@ -393,8 +397,8 @@ func test17LongColoredDescriptions(group *table.TableGroup, tc TestCase, rng *ra
 
 	tbl.AddDescription(2, YELLOW+"Database connection pool warning: "+RESET+"Active connections: "+RED+"85/100"+RESET+" ("+YELLOW+"85%"+RESET+" capacity). Average response time increased to "+YELLOW+"250ms"+RESET+" (normal: "+GREEN+"50ms"+RESET+"). Recommendation: "+CYAN+"Add 2 more instances"+RESET)
 
-	fmt.Println("Long colored descriptions with text wrapping:")
-	fmt.Println(tbl.Render())
+	fmt.Fprintln(&out, "Long colored descriptions with text wrapping:")
+	fmt.Fprintln(&out, tbl.Render())
 }
 
 func test18RainbowStyledDescriptions(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
@@ -429,8 +433,8 @@ func test18RainbowStyledDescriptions(group *table.TableGroup, tc TestCase, rng *
 	//tbl.AddDescription(1, YELLOW+"Build "+GREEN+"progressing "+CYAN+"smoothly"+BLUE+" with "+MAGENTA+"no "+RED+"issues"+RESET)
 	//tbl.AddDescription(2, RED+"Test failures detected in: "+YELLOW+"auth module"+GREEN+", API "+CYAN+"endpoints"+BLUE+", database "+MAGENTA+"connections"+RESET)
 
-	fmt.Println("Rainbow styled descriptions:")
-	fmt.Println(tbl.Render())
+	fmt.Fprintln(&out, "Rainbow styled descriptions:")
+	fmt.Fprintln(&out, tbl.Render())
 }
 
 func test19NestedColorStyling(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
@@ -451,8 +455,8 @@ func test19NestedColorStyling(group *table.TableGroup, tc TestCase, rng *rand.Ra
 
 	tbl.AddDescription(2, YELLOW+"Coverage insufficient: "+RESET+"65% "+RED+"(Below threshold)"+RESET+" | Priority areas: "+BOLD+RED+"API authentication"+RESET+RED+", data validation, error handling"+RESET)
 
-	fmt.Println("Nested color styling in descriptions:")
-	fmt.Println(tbl.Render())
+	fmt.Fprintln(&out, "Nested color styling in descriptions:")
+	fmt.Fprintln(&out, tbl.Render())
 }
 
 func test20ColorAccessibility(group *table.TableGroup, tc TestCase, rng *rand.Rand) {
@@ -473,8 +477,8 @@ func test20ColorAccessibility(group *table.TableGroup, tc TestCase, rng *rand.Ra
 	tbl.AddDescription(2, GREEN+BG_BLACK+" Success: Optimized for both light and dark modes "+RESET+" (8.2:1 ratio)")
 	tbl.AddDescription(3, BLUE+BG_WHITE+" Information: Meets WCAG AA standards "+RESET+" (3.5:1 ratio)")
 
-	fmt.Println("Accessibility-focused color combinations:")
-	fmt.Println(tbl.Render())
+	fmt.Fprintln(&out, "Accessibility-focused color combinations:")
+	fmt.Fprintln(&out, tbl.Render())
 }
 
 func simple() {
@@ -494,7 +498,7 @@ func simple() {
 	tbl.AddDescription(1, "#5 Special customer discount applied")
 
 	// Render and print
-	fmt.Println(tbl.Render())
+	fmt.Fprintln(&out, tbl.Render())
 }
 
 func simpleGroup() {
@@ -554,11 +558,11 @@ func simpleGroup() {
 	grp.SyncColumnWidths()
 
 	// print coloured titles
-	fmt.Println(bold + "=== Table A: System Health ===" + reset)
-	fmt.Println(tA.Render())
+	fmt.Fprintln(&out, bold+"=== Table A: System Health ==="+reset)
+	fmt.Fprintln(&out, tA.Render())
 
-	fmt.Println(bold + "=== Table B: Error States ===" + reset)
-	fmt.Println(tB.Render())
+	fmt.Fprintln(&out, bold+"=== Table B: Error States ==="+reset)
+	fmt.Fprintln(&out, tB.Render())
 }
 
 func main() {
@@ -570,4 +574,9 @@ func main() {
 
 	// // Run simple group example
 	simpleGroup()
+
+	if err := table.Page(out.String()); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }

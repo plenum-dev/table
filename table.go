@@ -34,8 +34,8 @@ const (
 	Cross       = "┼"
 
 	// Cell sizing constants
-	minTerminalWidth = 80
-	maxColumnWidth   = 50
+	defaultWidth   = 80 // Used if the terminal width can't be detected
+	maxColumnWidth = 50 // Not applied to tables that fill a known width
 
 	// Descriptions get at least this much room (or their own length, if shorter)
 	minDescriptionWidth = 40
@@ -81,6 +81,7 @@ func stripANSI(s string) string {
 type TableGroup struct {
 	tables       []*Table
 	columnWidths []int
+	maxWidths    map[int]int // Smallest limit any table sets for a column
 }
 
 // NewGroup creates a new TableGroup for managing multiple tables
@@ -179,7 +180,8 @@ func (g *TableGroup) Add(table *Table) {
 	table.group = g
 }
 
-// SetFillWidth sets whether the table should expand to fill the console width
+// SetFillWidth sets whether the table should expand to fill the console width.
+// This is on by default in a terminal and off otherwise.
 func (t *Table) SetFillWidth(enabled bool) {
 	t.fillWidth = enabled
 }
@@ -281,9 +283,8 @@ func (t *Table) renderBottomBorder() string {
 // detectTerminalWidth gets the current terminal width or returns a default
 func detectTerminalWidth() int {
 	width, _, err := term.GetSize(int(os.Stdout.Fd()))
-	if err != nil || width < minTerminalWidth {
-		// Use minimum terminal width if we can't detect or if detected width is too small
-		return minTerminalWidth
+	if err != nil || width <= 0 {
+		return defaultWidth
 	}
 	return width
 }
@@ -308,7 +309,7 @@ func NewTable(headers []string) *Table {
 		columnWidths:       make([]int, len(headers)),
 		alignments:         make([]string, len(headers)),
 		consoleWidth:       termWidth,
-		fillWidth:          false, // Change default to false - don't fill width unnecessarily
+		fillWidth:          term.IsTerminal(int(os.Stdout.Fd())),
 		dimBorder:          true,
 		supportANSI:        term.IsTerminal(int(os.Stdout.Fd())),
 		maxWidths:          make(map[int]int),
@@ -391,6 +392,7 @@ func (t *Table) view() *Table {
 	if t.rowCountEnabled {
 		v.Headers[0] = "#"
 		v.alignments[0] = "right"
+		v.maxWidths[0] = len(strconv.Itoa(len(t.Rows))) // Never stretch it
 		for ri := range v.Rows {
 			v.Rows[ri][0] = strconv.Itoa(ri + 1)
 		}
@@ -432,7 +434,9 @@ func (t *Table) naturalColumnWidths() []int {
 	}
 
 	for i := range widths {
-		widths[i] = min(widths[i], maxColumnWidth)
+		if !t.fillWidth || !t.widthLimited() {
+			widths[i] = min(widths[i], maxColumnWidth)
+		}
 		if maxWidth, exists := t.maxWidths[i]; exists {
 			widths[i] = min(widths[i], max(maxWidth, 1))
 		}
@@ -506,24 +510,34 @@ func descriptionWidth(widths []int) int {
 	return total
 }
 
+// widthLimited reports whether the table must stay within the console width.
+// Without a terminal there is no width to respect unless one was requested.
+func (t *Table) widthLimited() bool {
+	return t.supportANSI || t.consoleWidthSet
+}
+
 // fitColumnWidths shrinks or expands the columns to suit the console width.
 func (t *Table) fitColumnWidths() {
-	if t.group != nil {
+	fill, maxWidths := t.fillWidth, t.maxWidths
+	if t.group != nil && t.group.columnWidths != nil {
+		// Expand all tables of a group alike, or their columns won't line up
 		copy(t.columnWidths, t.group.columnWidths)
+		maxWidths = t.group.maxWidths
+		for _, table := range t.group.tables {
+			fill = fill && table.fillWidth && len(table.Headers) == len(t.group.tables[0].Headers)
+		}
 	}
 
 	total := 1 // Left border
 	for _, w := range t.columnWidths {
 		total += w + 2 + 1 // Content + padding + separator
 	}
-
 	if total > t.consoleWidth {
-		// Without a terminal there is no width to respect unless one was requested
-		if t.supportANSI || t.consoleWidthSet {
+		if t.widthLimited() {
 			t.shrinkColumnsToFit(total - t.consoleWidth)
 		}
-	} else if t.fillWidth && t.group == nil {
-		t.expandColumnsToFit(t.consoleWidth - total)
+	} else if fill {
+		t.expandColumnsToFit(t.consoleWidth-total, maxWidths)
 	}
 }
 
@@ -546,38 +560,25 @@ func (t *Table) shrinkColumnsToFit(excessWidth int) {
 	}
 }
 
-// expandColumnsToFit distributes extra space among columns
-func (t *Table) expandColumnsToFit(extraWidth int) {
-	// Count expandable columns (exclude those with max width constraints)
-	expandableCols := 0
-	for i := range t.columnWidths {
-		if maxWidth, exists := t.maxWidths[i]; !exists || t.columnWidths[i] < maxWidth {
-			expandableCols++
-		}
-	}
-
-	if expandableCols > 0 {
-		perColumn := extraWidth / expandableCols
-		remainder := extraWidth % expandableCols
-
-		expandedCount := 0
-		for i := range t.columnWidths {
-			// Skip columns that have reached their max width
-			if maxWidth, exists := t.maxWidths[i]; exists && t.columnWidths[i] >= maxWidth {
+// expandColumnsToFit distributes extra space in proportion to the column widths,
+// so that short columns such as IDs stay narrow.
+func (t *Table) expandColumnsToFit(extraWidth int, maxWidths map[int]int) {
+	natural := append([]int(nil), t.columnWidths...)
+	for ; extraWidth > 0; extraWidth-- {
+		// Find the column that has grown the least relative to its content
+		idx, least := -1, 0.0
+		for i, w := range t.columnWidths {
+			if limit, exists := maxWidths[i]; exists && w >= limit {
 				continue
 			}
-
-			t.columnWidths[i] += perColumn
-			if expandedCount < remainder {
-				t.columnWidths[i]++
-				expandedCount++
-			}
-
-			// Ensure we don't exceed max width constraints
-			if maxWidth, exists := t.maxWidths[i]; exists && t.columnWidths[i] > maxWidth {
-				t.columnWidths[i] = maxWidth
+			if growth := float64(w+1) / float64(max(natural[i], 1)); idx < 0 || growth < least {
+				idx, least = i, growth
 			}
 		}
+		if idx < 0 {
+			return
+		}
+		t.columnWidths[idx]++
 	}
 }
 
@@ -700,8 +701,15 @@ func (t *Table) writeDescriptions(sb *strings.Builder, row int) {
 // Call it after all rows and descriptions have been added.
 func (g *TableGroup) SyncColumnWidths() {
 	g.columnWidths = nil
+	g.maxWidths = make(map[int]int)
 	for _, table := range g.tables {
-		for i, width := range table.view().columnWidths {
+		v := table.view()
+		for i, limit := range v.maxWidths {
+			if current, exists := g.maxWidths[i]; !exists || limit < current {
+				g.maxWidths[i] = limit
+			}
+		}
+		for i, width := range v.columnWidths {
 			if i == len(g.columnWidths) {
 				g.columnWidths = append(g.columnWidths, 0)
 			}
