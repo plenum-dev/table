@@ -147,6 +147,89 @@ func TestGroupFillsWidthAlike(t *testing.T) {
 	}
 }
 
+func TestRenderPlainIgnoresTerminal(t *testing.T) {
+	render := func(terminal, grouped bool) string {
+		a, b := newTestTable(terminal, "ID", "Message"), newTestTable(terminal, "ID", "Message")
+		g := NewGroup()
+		for _, tbl := range []*Table{a, b} {
+			tbl.fillWidth = terminal // The default, as opposed to calling SetFillWidth
+			tbl.consoleWidth = map[bool]int{true: 200, false: 80}[terminal]
+			if grouped {
+				g.Add(tbl)
+			}
+		}
+		a.AddRow([]string{red + "1" + ansiReset, "short"})
+		a.AddDescriptionWithTitle(0, "Note", red+"text"+ansiReset)
+		b.AddRow([]string{"longer", strings.Repeat("word ", 30)})
+		g.SyncColumnWidths()
+		before := a.Render()
+		out := a.RenderPlain(70) + b.RenderPlain(70) + a.RenderPlain(0)
+		if a.Render() != before {
+			t.Error("RenderPlain changed the table")
+		}
+		if grouped {
+			checkAligned(t, a.RenderPlain(40)+b.RenderPlain(40))
+		}
+		return out
+	}
+	for _, grouped := range []bool{false, true} {
+		terminal, piped := render(true, grouped), render(false, grouped)
+		if terminal != piped {
+			t.Errorf("grouped %v: output differs in a terminal:\n%s\nand piped:\n%s", grouped, terminal, piped)
+		}
+		if strings.Contains(terminal, "\x1b") {
+			t.Errorf("output contains ANSI codes: %q", terminal)
+		}
+	}
+}
+
+func TestRenderPlainWidth(t *testing.T) {
+	tbl := newTestTable(true, "A", "B")
+	tbl.AddRow([]string{"1", strings.Repeat("word ", 30)})
+	if width := checkAligned(t, tbl.RenderPlain(40)); width != 40 {
+		t.Errorf("width = %d, want 40", width)
+	}
+	if width := checkAligned(t, tbl.RenderPlain(100)); width >= 100 {
+		t.Errorf("width = %d, but filling was not requested", width)
+	}
+	tbl.SetFillWidth(true)
+	if width := checkAligned(t, tbl.RenderPlain(100)); width != 100 {
+		t.Errorf("width = %d, want 100", width)
+	}
+}
+
+func TestKeepIndentation(t *testing.T) {
+	tbl := newTestTable(false, "File", "Line")
+	tbl.AddRow([]string{"main.go", "1"})
+	tbl.AddDescription(0, "\nif err != nil {\n\treturn wrap(err, name)\n\n}\n\n")
+	checkOutput(t, tbl.RenderPlain(33), `
+┌─────────┬─────────────────────┐
+│ File    │ Line                │
+├─────────┼─────────────────────┤
+│ main.go │ 1                   │
+│         ├─────────────────────┤
+│         │ if err != nil {     │
+│         │ return wrap(err,    │
+│         │ name)               │
+│         │ }                   │
+└─────────┴─────────────────────┘
+`)
+	tbl.SetKeepIndentation(true)
+	checkOutput(t, tbl.RenderPlain(33), `
+┌─────────┬─────────────────────┐
+│ File    │ Line                │
+├─────────┼─────────────────────┤
+│ main.go │ 1                   │
+│         ├─────────────────────┤
+│         │ if err != nil {     │
+│         │     return          │
+│         │     wrap(err, name) │
+│         │                     │
+│         │ }                   │
+└─────────┴─────────────────────┘
+`)
+}
+
 func TestNoANSIWithoutTerminal(t *testing.T) {
 	tbl := newTestTable(false, red+"A"+ansiReset, "B")
 	tbl.SetDimBorder(true)
@@ -182,6 +265,13 @@ func TestLongTitleWraps(t *testing.T) {
 	if width := checkAligned(t, tbl.Render()); width != 30 {
 		t.Errorf("width = %d, want 30", width)
 	}
+}
+
+func TestNewlineInTitle(t *testing.T) {
+	tbl := newTestTable(false, "A", "B")
+	tbl.AddRow([]string{"1", "2"})
+	tbl.AddDescriptionWithTitle(0, "two\nlines", "text")
+	checkAligned(t, tbl.Render())
 }
 
 func TestWideAndMultibyteText(t *testing.T) {
@@ -329,6 +419,7 @@ func TestRandomTablesAreAligned(t *testing.T) {
 		tbl.SetConsoleWidth(20 + rng.Intn(100))
 		tbl.SetFillWidth(rng.Intn(2) == 0)
 		tbl.EnableRowCount(rng.Intn(2) == 0)
+		tbl.SetKeepIndentation(rng.Intn(2) == 0)
 		tbl.SetAlignment(0, []string{"left", "right", "center"}[rng.Intn(3)])
 		tbl.SetMaxWidth(rng.Intn(cols), 2+rng.Intn(30))
 		for r := rng.Intn(4); r > 0; r-- {
@@ -342,6 +433,7 @@ func TestRandomTablesAreAligned(t *testing.T) {
 			}
 		}
 		checkAligned(t, tbl.Render())
+		checkAligned(t, tbl.RenderPlain(rng.Intn(100)))
 	}
 }
 

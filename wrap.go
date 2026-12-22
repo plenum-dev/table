@@ -105,6 +105,25 @@ func wrapText(s string, width int) []string {
 	return wrap(s, width, false)
 }
 
+// wrapIndented wraps one line of text, indenting continuation lines like the first.
+func wrapIndented(s string, width int) []string {
+	if displayWidth(s) <= width {
+		return wrapText(s, width)
+	}
+	atoms := parseAtoms(s)
+	indent := 0
+	for indent < len(atoms) && atoms[indent].text == " " {
+		indent++
+	}
+	atoms = atoms[indent:]
+	indent = min(indent, max(width, 0)/2) // Leave room for the text
+	lines := wrapLine(atoms, max(width-indent, 1), false)
+	for i := range lines {
+		lines[i] = strings.Repeat(" ", indent) + lines[i]
+	}
+	return lines
+}
+
 // wrap splits s into lines at most width cells wide. Existing newlines are kept.
 // Every pass consumes at least one character, so it terminates for any width.
 func wrap(s string, width int, keepItems bool) []string {

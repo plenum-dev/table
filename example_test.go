@@ -28,7 +28,6 @@ func Example() {
 
 func Example_report() {
 	tbl := table.NewTable([]string{"File", "Line", "Severity"})
-	tbl.SetConsoleWidth(60)
 	tbl.SetAlignment(1, "right")
 	tbl.EnableRowCount(true)
 
@@ -36,7 +35,7 @@ func Example_report() {
 	tbl.AddDescriptionWithTitle(0, "Issue", "The response body is never closed, so connections leak under load.")
 	tbl.AddDescriptionWithTitle(0, "Suggestion", "Add defer resp.Body.Close() after the error check.")
 	tbl.AddRow([]string{"server/config.go", "7", "Low"})
-	fmt.Print(tbl.Render())
+	fmt.Print(tbl.RenderPlain(60))
 	// Output:
 	// ┌───┬───────────────────┬──────┬───────────────┐
 	// │ # │ File              │ Line │ Severity      │

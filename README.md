@@ -61,7 +61,6 @@ func main() {
 
 ```go
 tbl := table.NewTable([]string{"File", "Line", "Severity"})
-tbl.SetConsoleWidth(60)
 tbl.SetAlignment(1, "right")
 tbl.EnableRowCount(true)
 
@@ -69,7 +68,7 @@ tbl.AddRow([]string{"server/handler.go", "42", "High"})
 tbl.AddDescriptionWithTitle(0, "Issue", "The response body is never closed, so connections leak under load.")
 tbl.AddDescriptionWithTitle(0, "Suggestion", "Add defer resp.Body.Close() after the error check.")
 tbl.AddRow([]string{"server/config.go", "7", "Low"})
-fmt.Print(tbl.Render())
+fmt.Print(tbl.RenderPlain(60))
 ```
 
 ```
@@ -90,15 +89,17 @@ fmt.Print(tbl.Render())
 └───┴───────────────────┴──────┴───────────────┘
 ```
 
-`NewTable` checks whether stdout is a terminal, and that decides the defaults:
+`RenderPlain(width)` returns plain text at most that wide, or unlimited if width is 0.
+The result never depends on the terminal, so a report looks the same locally, in a file
+and in CI.
+
+`Render` and `Print` do adapt. `NewTable` checks whether stdout is a terminal, and that decides the defaults:
 
 | | Terminal | Pipe, file or CI log |
 |---|---|---|
 | ANSI colors and bold | Kept | Removed |
 | Total width | Fills the terminal | As wide as the content, unlimited unless you call `SetConsoleWidth` |
 | Paging with `Print` | If taller than the screen | Never |
-
-Call `SetConsoleWidth` for reports so that long content wraps at a predictable width.
 
 ## Usage
 
@@ -128,7 +129,12 @@ tbl.AddDescriptionWithTitle(0, "Advisory", "High demand, consider restocking")
 - Add a row before its descriptions. A description for a row that does not exist is ignored.
 - Short rows are padded with empty cells. Extra cells get a column with an empty header.
 - Newlines in cells and descriptions are kept. Descriptions drop blank lines and
-  leading indentation.
+  leading indentation unless you call `SetKeepIndentation(true)`:
+
+```go
+tbl.SetKeepIndentation(true)
+tbl.AddDescriptionWithTitle(0, "Suggestion", "if err != nil {\n\treturn err\n}")
+```
 
 ### Table options
 
@@ -139,6 +145,7 @@ tbl.AddDescriptionWithTitle(0, "Advisory", "High demand, consider restocking")
 | `SetMaxWidth(col, n)` | Maximum width of one column; cannot exceed 50 unless the table fills the width | 50, or no limit when filling the width |
 | `SetAlignment(col, a)` | `"left"`, `"right"` or `"center"` | `"left"` |
 | `EnableRowCount(bool)` | Add a `#` column with row numbers | `false` |
+| `SetKeepIndentation(bool)` | Keep indentation and inner blank lines in descriptions, for code | `false` |
 | `SetDimBorder(bool)` | Dim the borders (terminal only) | `true` |
 | `SetBorderless(bool)` | Draw spaces instead of borders | `false` |
 | `SetHeaderHighlighting(bool)` | Make all headers bold (terminal only) | `true` |

@@ -52,6 +52,8 @@ type Table struct {
 	consoleWidth       int      // Maximum width of the console
 	consoleWidthSet    bool     // consoleWidth was set explicitly, so honor it without a terminal
 	fillWidth          bool
+	fillWidthSet       bool        // fillWidth was set explicitly, not derived from the terminal
+	keepIndentation    bool        // Keep the layout of descriptions, e.g. for code
 	maxWidths          map[int]int // Maximum width for specific columns
 	dimBorder          bool        // New field
 	supportANSI        bool        // Support for ANSI codes
@@ -184,6 +186,13 @@ func (g *TableGroup) Add(table *Table) {
 // This is on by default in a terminal and off otherwise.
 func (t *Table) SetFillWidth(enabled bool) {
 	t.fillWidth = enabled
+	t.fillWidthSet = true
+}
+
+// SetKeepIndentation keeps leading indentation and inner blank lines in
+// descriptions, which are dropped by default. Use it for code snippets.
+func (t *Table) SetKeepIndentation(enabled bool) {
+	t.keepIndentation = enabled
 }
 
 // SetConsoleWidth sets the maximum width for the table, including when the
@@ -457,8 +466,8 @@ func (t *Table) widenForDescriptions(widths []int) {
 			continue
 		}
 		for di, desc := range descs {
-			for _, line := range strings.Split(desc, "\n") {
-				needed = max(needed, displayWidth(strings.TrimSpace(line)))
+			for _, line := range t.descriptionLines(desc) {
+				needed = max(needed, displayWidth(line))
 			}
 			if title := t.descriptionTitle(ri, di); title != "" {
 				needed = max(needed, displayWidth(title))
@@ -483,6 +492,28 @@ func (t *Table) widenForDescriptions(widths []int) {
 		widths[i] += grow
 		missing -= grow
 	}
+}
+
+// descriptionLines splits a description into the lines to draw, before wrapping.
+func (t *Table) descriptionLines(desc string) []string {
+	var lines []string
+	blanks := 0
+	for _, line := range strings.Split(desc, "\n") {
+		if strings.TrimSpace(line) == "" {
+			blanks++
+			continue
+		}
+		if t.keepIndentation {
+			if len(lines) > 0 {
+				lines = append(lines, make([]string, blanks)...)
+			}
+			lines = append(lines, strings.TrimRight(line, " "))
+		} else {
+			lines = append(lines, strings.TrimSpace(line))
+		}
+		blanks = 0
+	}
+	return lines
 }
 
 // descriptionTitle returns the decorated title of a description, or "".
@@ -594,6 +625,37 @@ func (t *Table) Render() string {
 	return v.draw()
 }
 
+// RenderPlain renders the table as plain text at most width characters wide, or
+// without a limit if width is 0. Unlike Render, it gives the same result whether
+// or not stdout is a terminal, so use it for files, CI logs and other reports.
+//
+// The width replaces any set with SetConsoleWidth. The table only expands to the
+// full width if SetFillWidth(true) was called. Columns of a synced group line up
+// if all its tables are rendered with the same width.
+func (t *Table) RenderPlain(width int) string {
+	p := t.plain(width)
+	if t.group != nil && t.group.columnWidths != nil {
+		// The synced widths may depend on the terminal, so compute plain ones
+		group := NewGroup()
+		for _, table := range t.group.tables {
+			group.Add(table.plain(width))
+		}
+		group.SyncColumnWidths()
+		p.group = group
+	}
+	return p.Render()
+}
+
+// plain returns a copy of the table without any settings derived from stdout.
+func (t *Table) plain(width int) *Table {
+	p := *t
+	p.supportANSI = false
+	p.consoleWidth = width
+	p.consoleWidthSet = width > 0
+	p.fillWidth = t.fillWidth && t.fillWidthSet
+	return &p
+}
+
 func (t *Table) draw() string {
 	var sb strings.Builder
 	sb.WriteString(t.renderTopBorder())
@@ -663,8 +725,8 @@ func (t *Table) writeDescriptions(sb *strings.Builder, row int) {
 	if len(t.columnWidths) > 1 {
 		gutter = t.getStyledChar(VLine) + t.formatCellContent("", 0)
 	}
-	writeText := func(text string) {
-		for _, line := range wrapText(text, width-2) {
+	writeLines := func(lines []string) {
+		for _, line := range lines {
 			pad := max(width-1-displayWidth(line), 0)
 			sb.WriteString(gutter + t.getStyledChar(VLine) + " " + line)
 			sb.WriteString(strings.Repeat(" ", pad) + t.getStyledChar(VLine) + "\n")
@@ -687,12 +749,10 @@ func (t *Table) writeDescriptions(sb *strings.Builder, row int) {
 		sb.WriteString(t.getStyledChar(RightT) + "\n")
 
 		if title := t.descriptionTitle(row, di); title != "" {
-			writeText(title)
+			writeLines(wrapText(title, width-2))
 		}
-		for _, line := range strings.Split(desc, "\n") {
-			if line = strings.TrimSpace(line); line != "" {
-				writeText(line)
-			}
+		for _, line := range t.descriptionLines(desc) {
+			writeLines(wrapIndented(line, width-2))
 		}
 	}
 }
