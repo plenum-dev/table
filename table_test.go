@@ -230,6 +230,41 @@ func TestKeepIndentation(t *testing.T) {
 `)
 }
 
+func TestNoRowSeparators(t *testing.T) {
+	tbl := newTestTable(false, "A", "B")
+	tbl.SetRowSeparators(false)
+	tbl.AddRow([]string{"1", "one"})
+	tbl.AddRow([]string{"2", "two"})
+	tbl.AddDescription(1, "note")
+	tbl.AddRow([]string{"3", "three"})
+	tbl.AddRow([]string{"4", "four"})
+	checkOutput(t, tbl.Render(), `
+┌───┬───────┐
+│ A │ B     │
+├───┼───────┤
+│ 1 │ one   │
+├───┼───────┤
+│ 2 │ two   │
+│   ├───────┤
+│   │ note  │
+├───┼───────┤
+│ 3 │ three │
+│ 4 │ four  │
+└───┴───────┘
+`)
+}
+
+func TestMaxWidthAboveDefault(t *testing.T) {
+	long := strings.Repeat("x", 70)
+	tbl := newTestTable(false, "A", "B")
+	tbl.SetMaxWidth(1, 80)
+	tbl.AddRow([]string{long, long})
+	lines := strings.Split(tbl.Render(), "\n")
+	if got := displayWidth(lines[3]); got != 1+52+1+72+1 {
+		t.Errorf("width = %d: column A should stop at 50, column B at 70:\n%s", got, strings.Join(lines, "\n"))
+	}
+}
+
 func TestNoANSIWithoutTerminal(t *testing.T) {
 	tbl := newTestTable(false, red+"A"+ansiReset, "B")
 	tbl.SetDimBorder(true)
@@ -420,6 +455,7 @@ func TestRandomTablesAreAligned(t *testing.T) {
 		tbl.SetFillWidth(rng.Intn(2) == 0)
 		tbl.EnableRowCount(rng.Intn(2) == 0)
 		tbl.SetKeepIndentation(rng.Intn(2) == 0)
+		tbl.SetRowSeparators(rng.Intn(2) == 0)
 		tbl.SetAlignment(0, []string{"left", "right", "center"}[rng.Intn(3)])
 		tbl.SetMaxWidth(rng.Intn(cols), 2+rng.Intn(30))
 		for r := rng.Intn(4); r > 0; r-- {

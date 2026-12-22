@@ -54,6 +54,7 @@ type Table struct {
 	fillWidth          bool
 	fillWidthSet       bool        // fillWidth was set explicitly, not derived from the terminal
 	keepIndentation    bool        // Keep the layout of descriptions, e.g. for code
+	rowSeparators      bool        // Draw a line between rows
 	maxWidths          map[int]int // Maximum width for specific columns
 	dimBorder          bool        // New field
 	supportANSI        bool        // Support for ANSI codes
@@ -189,6 +190,13 @@ func (t *Table) SetFillWidth(enabled bool) {
 	t.fillWidthSet = true
 }
 
+// SetRowSeparators sets whether a line is drawn between rows, which is the
+// default. Without them a long list takes half the height. Rows with
+// descriptions are still set apart.
+func (t *Table) SetRowSeparators(enabled bool) {
+	t.rowSeparators = enabled
+}
+
 // SetKeepIndentation keeps leading indentation and inner blank lines in
 // descriptions, which are dropped by default. Use it for code snippets.
 func (t *Table) SetKeepIndentation(enabled bool) {
@@ -209,7 +217,8 @@ func (t *Table) SetAlignment(columnIndex int, alignment string) {
 	}
 }
 
-// SetMaxWidth sets the maximum width for a specific column
+// SetMaxWidth sets the maximum width for a specific column. It replaces the
+// default limit of 50, so it can also be used to allow a wider column.
 func (t *Table) SetMaxWidth(columnIndex int, maxWidth int) {
 	if columnIndex >= 0 && columnIndex < len(t.Headers) {
 		t.maxWidths[columnIndex] = maxWidth
@@ -325,6 +334,7 @@ func NewTable(headers []string) *Table {
 		highlightHeaders:   true,    // Always highlight headers by default
 		highlightedHeaders: []int{}, // Initialize the highlighted headers slice
 		rowCountEnabled:    false,
+		rowSeparators:      true,
 	}
 
 	if !table.supportANSI {
@@ -443,11 +453,10 @@ func (t *Table) naturalColumnWidths() []int {
 	}
 
 	for i := range widths {
-		if !t.fillWidth || !t.widthLimited() {
-			widths[i] = min(widths[i], maxColumnWidth)
-		}
 		if maxWidth, exists := t.maxWidths[i]; exists {
 			widths[i] = min(widths[i], max(maxWidth, 1))
+		} else if !t.fillWidth || !t.widthLimited() {
+			widths[i] = min(widths[i], maxColumnWidth)
 		}
 	}
 	t.widenForDescriptions(widths)
@@ -687,7 +696,7 @@ func (t *Table) draw() string {
 			sb.WriteString(t.renderDescBottomBorder())
 		case hasDescription:
 			sb.WriteString(t.renderDescToDataBorder())
-		case !isLast:
+		case !isLast && (t.rowSeparators || len(t.Descriptions[ri+1]) > 0):
 			sb.WriteString(t.renderMiddleBorder())
 		}
 	}

@@ -142,8 +142,9 @@ tbl.AddDescriptionWithTitle(0, "Suggestion", "if err != nil {\n\treturn err\n}")
 |---|---|---|
 | `SetConsoleWidth(n)` | Maximum total width | Detected, see above |
 | `SetFillWidth(bool)` | Expand to the full width; in a group, all tables must have it on and the same number of columns | On in a terminal |
-| `SetMaxWidth(col, n)` | Maximum width of one column; cannot exceed 50 unless the table fills the width | 50, or no limit when filling the width |
+| `SetMaxWidth(col, n)` | Maximum width of one column; can also raise the default limit | 50, or no limit when filling the width |
 | `SetAlignment(col, a)` | `"left"`, `"right"` or `"center"` | `"left"` |
+| `SetRowSeparators(bool)` | Draw a line between rows; off makes long lists compact | `true` |
 | `EnableRowCount(bool)` | Add a `#` column with row numbers | `false` |
 | `SetKeepIndentation(bool)` | Keep indentation and inner blank lines in descriptions, for code | `false` |
 | `SetDimBorder(bool)` | Dim the borders (terminal only) | `true` |
